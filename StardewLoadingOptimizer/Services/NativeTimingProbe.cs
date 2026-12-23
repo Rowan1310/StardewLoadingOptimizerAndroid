@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -643,7 +644,8 @@ internal sealed class NativeTimingProbe
                 detail = $"key={GetArg<string>(args, 0) ?? "unknown"}";
             }
         }
-        else if (method.DeclaringType == typeof(SoundBankWrapper) && name == nameof(SoundBankWrapper.AddCue))
+        else if (method.DeclaringType?.FullName == "StardewValley.SoundBankWrapper"
+            && name == "AddCue")
         {
             phase = "AudioAddCue";
         }
