@@ -1,0 +1,29 @@
+name: Build StardewLoadingOptimizer Android
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Build
+        run: dotnet build StardewLoadingOptimizer/StardewLoadingOptimizer.csproj -c Release
+      - name: Package mod
+        run: |
+          mkdir -p package/StardewLoadingOptimizer-Android
+          cp StardewLoadingOptimizer/bin/Release/net9.0/StardewLoadingOptimizer.dll package/StardewLoadingOptimizer-Android/
+          cp StardewLoadingOptimizer/manifest.json package/StardewLoadingOptimizer-Android/
+          cp -r StardewLoadingOptimizer/i18n package/StardewLoadingOptimizer-Android/
+          cd package && zip -r ../StardewLoadingOptimizer-Android.zip StardewLoadingOptimizer-Android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StardewLoadingOptimizer-Android
+          path: StardewLoadingOptimizer-Android.zip
