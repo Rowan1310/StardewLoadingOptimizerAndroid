@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>StardewLoadingOptimizer</AssemblyName>
+    <RootNamespace>StardewLoadingOptimizer</RootNamespace>
+    <Version>0.1.0-alpha.1</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GameLibsPath Condition="'$(GameLibsPath)' == ''">$(MSBuildThisFileDirectory)..\game-libs</GameLibsPath>
+  </PropertyGroup>
+
+  <Target Name="ValidateGameLibs" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameLibsPath)\StardewModdingAPI.dll')" Text="Missing game-libs/StardewModdingAPI.dll. Add the Android SMAPI 4.3.2 reference assemblies to game-libs." />
+    <Error Condition="!Exists('$(GameLibsPath)\Stardew Valley.dll')" Text="Missing game-libs/Stardew Valley.dll." />
+    <Error Condition="!Exists('$(GameLibsPath)\StardewValley.GameData.dll')" Text="Missing game-libs/StardewValley.GameData.dll." />
+  </Target>
+
+  <ItemGroup>
+    <Reference Include="StardewModdingAPI" HintPath="$(GameLibsPath)\StardewModdingAPI.dll" Private="false" />
+    <Reference Include="Stardew Valley" HintPath="$(GameLibsPath)\Stardew Valley.dll" Private="false" />
+    <Reference Include="StardewValley.GameData" HintPath="$(GameLibsPath)\StardewValley.GameData.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(GameLibsPath)\0Harmony.dll" Private="false" />
+    <Reference Include="MonoGame.Framework" HintPath="$(GameLibsPath)\MonoGame.Framework.dll" Private="false" />
+    <Reference Include="SMAPI.Toolkit.CoreInterfaces" HintPath="$(GameLibsPath)\SMAPI.Toolkit.CoreInterfaces.dll" Private="false" />
+    <Reference Include="SkiaSharp" HintPath="$(GameLibsPath)\SkiaSharp.dll" Private="false" />
+    <Reference Include="TMXTile" HintPath="$(GameLibsPath)\TMXTile.dll" Private="false" />
+    <Reference Include="xTile" HintPath="$(GameLibsPath)\xTile.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="i18n\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
