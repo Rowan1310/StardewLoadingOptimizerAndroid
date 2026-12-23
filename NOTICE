@@ -1,0 +1,8 @@
+Stardew Loading Optimizer
+Copyright (C) 2026 neoiw
+
+SPDX-License-Identifier: GPL-3.0-only
+
+This source package does not include Stardew Valley, SMAPI, MonoGame, Harmony,
+or any other third-party runtime assembly. Obtain and use those dependencies
+under their respective licenses.
