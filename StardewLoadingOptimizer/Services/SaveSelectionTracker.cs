@@ -3,16 +3,15 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using HarmonyLib;
 using StardewModdingAPI;
-using StardewValley;
+using StardewValley.Menus;
 
 namespace StardewLoadingOptimizer.Services;
 
 /// <summary>
-/// Tracks the user's actual save selection so the bounded raw-file prefetcher can prioritize it.
-/// This class intentionally does not construct a SaveGame on a background thread.
+/// Tracks the save slot selected in the native Load Game menu so the bounded raw-file
+/// prefetcher can prioritize it. This does not intercept or replace Stardew's load pipeline.
 /// </summary>
 internal sealed class SaveSelectionTracker
 {
@@ -48,20 +47,20 @@ internal sealed class SaveSelectionTracker
     {
         Instance = this;
 
-        // Hook the native save-loading iterator factory.
-        // This avoids depending on the public SaveGame.Load wrapper.
-        MethodInfo? loadEnumerator = AccessTools.Method(
-            typeof(SaveGame),
-            "getLoadEnumerator",
-            [typeof(string)]
+        // Hook the actual UI action for the selected save slot.
+        // The old SaveGame.getLoadEnumerator(string) lookup isn't present
+        // in the Android API.
+        var activate = AccessTools.Method(
+            typeof(LoadGameMenu.SaveFileSlot),
+            "Activate"
         );
 
-        if (loadEnumerator is null)
+        if (activate is null)
         {
             State = "patch-missing";
 
             Messages.Enqueue(new WorkerMessage(
-                "[SAVE PREFETCH] SaveGame.getLoadEnumerator(string) was not found; last-save tracking is disabled.",
+                "[SAVE PREFETCH] LoadGameMenu.SaveFileSlot.Activate was not found; last-save tracking is disabled.",
                 LogLevel.Warn
             ));
 
@@ -69,11 +68,11 @@ internal sealed class SaveSelectionTracker
         }
 
         harmony.Patch(
-            loadEnumerator,
+            activate,
             prefix: new HarmonyMethod(
                 AccessTools.Method(
                     typeof(SaveSelectionTracker),
-                    nameof(SaveLoadEnumeratorPrefix)
+                    nameof(SaveFileSlotActivatePrefix)
                 )
             )
             {
@@ -85,7 +84,7 @@ internal sealed class SaveSelectionTracker
         State = "hook-installed";
 
         Messages.Enqueue(new WorkerMessage(
-            "[SAVE PREFETCH] hook installed: SaveGame.getLoadEnumerator(string); native save loading remains unchanged.",
+            "[SAVE PREFETCH] hook installed: LoadGameMenu.SaveFileSlot.Activate; native SaveGame.Load pipeline remains unchanged.",
             LogLevel.Info
         ));
     }
@@ -181,7 +180,7 @@ internal sealed class SaveSelectionTracker
     public string GetStatus()
     {
         return
-            $"[SAVE PREFETCH STATUS] state={State}, hook=SaveGame.getLoadEnumerator(string), patchedMethods={PatchedMethods}, selected={LastSelectedSave ?? "none"}, selectionWrites={SelectionWrites}, backgroundSaveObjects=disabled.";
+            $"[SAVE PREFETCH STATUS] state={State}, hook=LoadGameMenu.SaveFileSlot.Activate, patchedMethods={PatchedMethods}, selected={LastSelectedSave ?? "none"}, selectionWrites={SelectionWrites}, backgroundSaveObjects=disabled.";
     }
 
     public void Snapshot(string reason)
@@ -264,7 +263,8 @@ internal sealed class SaveSelectionTracker
             && string.Equals(
                 LastSelectedSave,
                 file,
-                StringComparison.OrdinalIgnoreCase))
+                StringComparison.OrdinalIgnoreCase
+            ))
         {
             return;
         }
@@ -309,33 +309,26 @@ internal sealed class SaveSelectionTracker
         }
     }
 
-    private static void SaveLoadEnumeratorPrefix(string __0)
+    private static void SaveFileSlotActivatePrefix(
+        LoadGameMenu.SaveFileSlot __instance)
     {
         SaveSelectionTracker? tracker = Instance;
 
-        if (tracker is null || string.IsNullOrWhiteSpace(__0))
+        if (tracker is null)
             return;
 
-        // Accept either a save folder name or a full file path.
-        string filename = Path.GetFileName(
-            __0.TrimEnd(
-                Path.DirectorySeparatorChar,
-                Path.AltDirectorySeparatorChar
-            )
-        );
+        string? selectedSave = __instance.Farmer?.slotName;
 
-        // Some callers may provide the XML file path instead of its folder.
-        if (filename.EndsWith(
-            ".xml",
-            StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(selectedSave)
+            || !Path.GetFileName(selectedSave).Equals(
+                selectedSave,
+                StringComparison.Ordinal
+            ))
         {
-            filename = Path.GetFileNameWithoutExtension(filename);
+            return;
         }
 
-        if (string.IsNullOrWhiteSpace(filename))
-            return;
-
-        tracker.OnSaveLoadStarting(filename);
-        tracker.RecordSelectedSave(filename);
+        tracker.OnSaveLoadStarting(selectedSave);
+        tracker.RecordSelectedSave(selectedSave);
     }
 }
